@@ -1,5 +1,7 @@
-import React from "react";
+export function generateStaticParams() {
+  return [{ slug: "vehicle-recovery" }, { slug: "breakdown-recovery" }];
+}
 
-export default function page() {
-  return <div>page</div>;
+export default function Page() {
+  return <div>Services</div>;
 }
