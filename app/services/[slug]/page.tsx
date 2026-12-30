@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 
 import { getServiceBySlug, getServiceSlugs } from "@/app/lib/data/services";
 
@@ -42,6 +43,8 @@ export default async function ServiceDetailPage({
           <li key={item}>{item}</li>
         ))}
       </ul>
+
+      <Link href="/services/">back To all Services</Link>
     </main>
   );
 }

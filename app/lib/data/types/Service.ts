@@ -9,6 +9,9 @@ export type VehicleType =
   | "Van"
   | "Motorcycle";
 
+
+export type AvailabilityFilter = "24/7" | "scheduled";
+
 export interface Service {
   slug: string;
   name: string;
