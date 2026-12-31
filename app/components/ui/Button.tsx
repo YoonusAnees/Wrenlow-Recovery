@@ -1,55 +1,35 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "outline";
-type ButtonSize = "sm" | "md" | "lg";
+import { getButtonClasses, type ButtonStyleProps } from "./button-styles";
 
-export interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  children: ReactNode;
-}
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-on-accent hover:bg-accent/90",
-
-  secondary: "bg-primary text-on-primary hover:bg-primary/90",
-
-  outline: "border border-primary bg-transparent text-primary hover:bg-surface",
-};
-
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: "min-h-10 px-3 text-sm",
-  md: "min-h-11 px-5 text-base",
-  lg: "min-h-12 px-6 text-lg",
-};
+export type ButtonProps = Omit<
+  ComponentPropsWithoutRef<"button">,
+  "className" | "children"
+> &
+  ButtonStyleProps & {
+    children: ReactNode;
+  };
 
 export function Button({
   children,
-  variant = "primary",
-  size = "md",
+  variant,
+  size,
   type = "button",
-  className = "",
+  className,
   ...props
 }: ButtonProps) {
-  const baseClasses =
-    "inline-flex items-center justify-center gap-2 " +
-    "rounded-md font-sans font-semibold transition-colors " +
-    "focus-visible:outline-2 focus-visible:outline-offset-2 " +
-    "focus-visible:outline-primary focus-visible:ring-2 " +
-    "focus-visible:ring-white " +
-    "disabled:cursor-not-allowed disabled:opacity-50";
-
-  const classes = [
-    baseClasses,
-    variantClasses[variant],
-    sizeClasses[size],
+  const classes = getButtonClasses({
+    variant,
+    size,
     className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  });
 
   return (
-    <button type={type} className={classes} {...props}>
+    <button
+      type={type}
+      className={`${classes} disabled:cursor-not-allowed disabled:opacity-50`}
+      {...props}
+    >
       {children}
     </button>
   );
