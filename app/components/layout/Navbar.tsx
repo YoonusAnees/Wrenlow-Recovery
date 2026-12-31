@@ -1,9 +1,8 @@
-import Link from "next/link";
-
 import { Logo } from "./Logo";
+import { NavLinks } from "./NavLinks";
+
 import { Container } from "@/app/components/ui/Container";
 import { ButtonLink } from "@/app/components/ui/ButtonLink";
-import { navigationItems } from "@/app/lib/config/navigation";
 
 export function Navbar() {
   return (
@@ -13,18 +12,7 @@ export function Navbar() {
 
         {/* Desktop navigation */}
         <nav aria-label="Primary navigation" className="hidden md:block">
-          <ul className="flex items-center gap-8">
-            {navigationItems.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="font-sans font-semibold text-primary transition-colors hover:text-muted"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <NavLinks />
         </nav>
 
         {/* Temporary mobile navigation */}
