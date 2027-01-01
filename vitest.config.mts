@@ -11,6 +11,8 @@ export default defineConfig({
                   "app/lib/data/service-filters.ts",
   "app/lib/config/navigation-match.ts",
   "app/components/home/trust-indicators-data.ts",
+    "app/components/home/featured-services-data.ts",
+
             ],
 
             reporter: ["text", "html"], 
