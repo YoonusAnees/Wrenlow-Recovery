@@ -44,3 +44,9 @@ jobs:
 
       - name: Verify static export
         run: test -f out/index.html
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser and accessibility tests
+        run: npm run test:e2e

@@ -41,3 +41,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /wrenlow-recovery-brand-kit
+
+# Playwright
+/playwright-report/
+/test-results/
+/playwright/.cache/
