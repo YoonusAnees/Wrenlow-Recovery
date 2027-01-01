@@ -36,7 +36,7 @@ export function NavLinks({ layout = "desktop", onLinkClick }: NavLinksProps) {
             : "inline-flex min-h-11 items-center border-b-2 px-1",
 
           isActive
-            ? "border-accent text-primary"
+            ? "border-primary text-primary"
             : "border-transparent text-muted hover:text-primary",
 
           isMobile && isActive ? "bg-surface" : "",
