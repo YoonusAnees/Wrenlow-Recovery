@@ -8,10 +8,12 @@ export default defineConfig({
             provider: "v8",
 
             include: [
-                "app/lib/data/service-filters.ts",
+                  "app/lib/data/service-filters.ts",
+  "app/lib/config/navigation-match.ts",
+  "app/components/home/trust-indicators-data.ts",
             ],
 
-            reporter: ["text", "html"],
+            reporter: ["text", "html"], 
 
             reportsDirectory: "./coverage",
 
