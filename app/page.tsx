@@ -1,7 +1,19 @@
-export default function Home() {
+import {FeaturedServices} from "./components/home/FeaturedServices";
+import { HeroSection } from "./components/home/HeroSection";
+import {HomeCTA} from "./components/home/HomeCTA";
+import {RecoveryProcess} from "./components/home/RecoveryProcess";
+import { TrustIndicators } from "./components/home/TrustIndicators";
+import {WhyChooseUs} from "./components/home/WhyChooseUs";
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <p className="text-3xl font-bold">WRENLOW-RECOVERY</p>
-    </div>
+    <>
+      <HeroSection />
+      <TrustIndicators />
+      <FeaturedServices />
+      <RecoveryProcess />
+      <WhyChooseUs />
+      <HomeCTA />
+    </>
   );
 }
