@@ -8,7 +8,7 @@ export function Navbar() {
   return (
     <header className="relative z-30 shrink-0 border-b border-mist bg-background">
       <Container className="flex min-h-20 items-center justify-between gap-4">
-        <Logo />
+        <Logo eager />
 
         {/* Desktop navigation */}
 

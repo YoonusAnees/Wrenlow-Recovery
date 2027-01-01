@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
 
   experimental: {
     agentFeedback: true,
+    inlineCss: true,
   },
   cacheComponents: false,
   partialPrefetching: false,
