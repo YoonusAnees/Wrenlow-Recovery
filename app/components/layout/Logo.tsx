@@ -6,6 +6,7 @@ type LogoVariant = "on-light" | "on-dark";
 interface LogoProps {
   variant?: LogoVariant;
   className?: string;
+  eager?: boolean;
 }
 
 const logoSources: Record<LogoVariant, string> = {
@@ -13,7 +14,11 @@ const logoSources: Record<LogoVariant, string> = {
   "on-dark": "/brand/logo-dark.svg",
 };
 
-export function Logo({ variant = "on-light", className = "" }: LogoProps) {
+export function Logo({
+  variant = "on-light",
+  className = "",
+  eager = false,
+}: LogoProps) {
   return (
     <Link
       href="/"
@@ -25,7 +30,7 @@ export function Logo({ variant = "on-light", className = "" }: LogoProps) {
         alt="Wrenlow Recovery"
         fill
         unoptimized
-        loading="eager"
+        loading={eager ? "eager" : "lazy"}
         className="object-contain object-left"
       />
     </Link>
