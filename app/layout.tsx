@@ -3,7 +3,7 @@ import { Geist, Geist_Mono, Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/app/components/layout/Navbar";
 import { Footer } from "@/app/components/layout/Footer";
-
+import { SkipLink } from "@/app/components/layout/SkipLink";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -39,8 +39,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${barlow.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <SkipLink />
+
         <Navbar />
-        {children}
+
+        <main id="main-content" tabIndex={-1} className="flex-1">
+          {children}
+        </main>
+
         <Footer />
       </body>
     </html>

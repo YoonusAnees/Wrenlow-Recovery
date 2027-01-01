@@ -23,7 +23,7 @@ export default async function ServiceDetailPage({
   }
 
   return (
-    <main>
+    <div>
       <h1>{service.name}</h1>
 
       <p>{service.summary}</p>
@@ -45,6 +45,6 @@ export default async function ServiceDetailPage({
       </ul>
 
       <Link href="/services/">back To all Services</Link>
-    </main>
+    </div>
   );
 }

@@ -30,7 +30,7 @@ export default function Page() {
   //   );
 
   return (
-    <main>
+    <div>
       <h1>Our Services</h1>
       <p>Total Services: {services.length}</p>
       <ul>
@@ -40,6 +40,6 @@ export default function Page() {
           </li>
         ))}
       </ul>
-    </main>
+    </div>
   );
 }
