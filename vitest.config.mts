@@ -14,6 +14,7 @@ export default defineConfig({
     "app/components/home/featured-services-data.ts",
     "app/lib/data/active-service-filters.ts",
     "app/lib/data/service-filter-state.ts",
+    "app/lib/data/service-result-summary.ts",
 
             ],
 

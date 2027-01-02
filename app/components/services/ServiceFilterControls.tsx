@@ -54,54 +54,51 @@ export function ServiceFilterControls<TAvailability extends string>({
         type="button"
         aria-expanded={isOpen}
         aria-controls={panelId}
-        aria-label="Filters"
         aria-describedby={`${panelId}-count`}
         onClick={() => setIsOpen((previous) => !previous)}
         className="
-          flex
-          min-h-12
-          w-full
-          items-center
-          justify-between
-          rounded-xl
-          border
-          border-primary/20
-          bg-background
-          px-4
-          py-3
-          font-semibold
-          text-primary
-          focus-visible:outline-2
-          focus-visible:outline-offset-2
-          focus-visible:outline-primary
-          lg:hidden
-        "
+    flex
+    min-h-12
+    w-full
+    items-center
+    justify-between
+    rounded-xl
+    border
+    border-primary/20
+    bg-background
+    px-4
+    py-3
+    font-semibold
+    text-primary
+    focus-visible:outline-2
+    focus-visible:outline-offset-2
+    focus-visible:outline-primary
+    lg:hidden
+  "
       >
         <span className="flex items-center gap-2">
           <SlidersHorizontal size={20} aria-hidden="true" />
-          Filters
+
+          <span>Filters</span>
+
           {activeFilterCount > 0 && (
             <span
-              aria-hidden="true"
               className="
-        inline-flex
-        size-6
-        items-center
-        justify-center
-        rounded-full
-        bg-accent
-        text-xs
-        font-bold
-        text-on-accent
-      "
+          inline-flex
+          size-6
+          shrink-0
+          items-center
+          justify-center
+          rounded-full
+          bg-accent
+          text-xs
+          font-bold
+          text-on-accent
+        "
             >
               {activeFilterCount}
             </span>
           )}
-          <span id={`${panelId}-count`} className="sr-only">
-            {activeFilterCount} active dropdown{" "}
-            {activeFilterCount === 1 ? "filter" : "filters"}
-          </span>
         </span>
 
         <ChevronDown
@@ -112,6 +109,11 @@ export function ServiceFilterControls<TAvailability extends string>({
           }`}
         />
       </button>
+
+      <span id={`${panelId}-count`} hidden>
+        {activeFilterCount} active dropdown{" "}
+        {activeFilterCount === 1 ? "filter" : "filters"}
+      </span>
 
       {/* Shared desktop and mobile filter panel */}
       <div

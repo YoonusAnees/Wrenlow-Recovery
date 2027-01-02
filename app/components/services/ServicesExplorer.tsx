@@ -54,8 +54,8 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
   const activeFilters = getActiveServiceFilters(filters);
 
   const activeDropdownFilterCount = activeFilters.filter(
-  (filter) => filter.key !== "query"
-).length;
+    (filter) => filter.key !== "query",
+  ).length;
 
   function handleRemoveFilter(key: ActiveFilterKey) {
     updateFilter(key, undefined);
@@ -74,6 +74,12 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
     value: ServiceFilters[K],
   ) {
     setFilters((previous) => updateServiceFilter(previous, key, value));
+  }
+
+  function handleEmptyStateReset() {
+    focusSearchInput();
+
+    handleResetFilters();
   }
 
   return (
@@ -112,8 +118,7 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
             category={filters.category}
             vehicle={filters.vehicle}
             availability={filters.availability}
-              activeFilterCount={activeDropdownFilterCount}
-
+            activeFilterCount={activeDropdownFilterCount}
             onCategoryChange={(category) => updateFilter("category", category)}
             onVehicleChange={(vehicle) => updateFilter("vehicle", vehicle)}
             onAvailabilityChange={(availability) =>
@@ -122,7 +127,11 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
             onReset={handleResetFilters}
           />
 
-          <ServiceResults services={results} />
+          <ServiceResults
+            services={results}
+            totalCount={services.length}
+            onResetFilters={handleEmptyStateReset}
+        />
         </div>
       </Container>
     </div>

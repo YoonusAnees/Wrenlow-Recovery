@@ -32,13 +32,21 @@ async function expectServiceResults(
     results.getByRole("article")
   ).toHaveCount(expectedServices.length);
 
-  const resultCount = `${expectedServices.length} ${
-    expectedServices.length === 1 ? "service" : "services"
-  }`;
+  const totalCount = serviceData.length;
+  const serviceLabel = totalCount === 1 ? "service" : "services";
 
-  await expect(
-    results.getByText(resultCount, { exact: true })
-  ).toBeVisible();
+  const resultCount =
+    expectedServices.length === totalCount
+      ? `${totalCount} ${serviceLabel}`
+      : `Showing ${expectedServices.length} of ${totalCount} ${serviceLabel}`;
+
+  const status = results.getByRole("status");
+
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText(resultCount);
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await expect(status).toHaveAttribute("aria-atomic", "true");
 
   for (const service of expectedServices) {
     await expect(
@@ -86,8 +94,7 @@ test.describe("Service Filters", () => {
 
       await expect(
         filters.getByRole("button", {
-          name: "Filters",
-          exact: true,
+          name: /^Filters(?: \d+)?$/,
         })
       ).toBeHidden();
 
@@ -228,8 +235,7 @@ test.describe("Service Filters", () => {
       const filters = getFilterPanel(page);
 
       const toggle = filters.getByRole("button", {
-        name: "Filters",
-        exact: true,
+          name: /^Filters(?: \d+)?$/,
       });
 
       const category = filters.getByRole("combobox", {
@@ -292,8 +298,7 @@ test.describe("Service Filters", () => {
       const filters = getFilterPanel(page);
 
       const toggle = filters.getByRole("button", {
-        name: "Filters",
-        exact: true,
+        name: /^Filters(?: \d+)?$/,
       });
 
       await toggle.focus();
@@ -354,8 +359,7 @@ test.describe("Service Filters", () => {
 
       await filters
         .getByRole("button", {
-          name: "Filters",
-          exact: true,
+          name: /^Filters(?: \d+)?$/,
         })
         .click();
 
@@ -700,8 +704,7 @@ test.describe("Service search", () => {
       const filters = getFilterPanel(page);
 
       const toggle = filters.getByRole("button", {
-        name: "Filters",
-        exact: true,
+        name: /^Filters(?: \d+)?$/,
       });
 
       await expect(toggle).toHaveAttribute(
@@ -1170,8 +1173,7 @@ test.describe("Active filter chips", () => {
       const filters = getFilterPanel(page);
 
       const toggle = filters.getByRole("button", {
-        name: "Filters",
-        exact: true,
+        name: /^Filters(?: \d+)?$/,
       });
 
       await expect(toggle).toHaveAccessibleDescription(
@@ -1265,27 +1267,349 @@ test.describe("Active filter chips", () => {
         .toBe(true);
     });
 
-    test("has no detectable mobile active filter accessibility violations", async ({
+ test("has no detectable mobile active filter accessibility violations", async ({
+  page,
+}) => {
+  const filters = getFilterPanel(page);
+
+  const toggle = filters.getByRole("button", {
+    name: /^Filters(?: \d+)?$/,
+  });
+
+  await toggle.click();
+
+  await applyAllChipFilters(page);
+
+  await toggle.click();
+
+  await expectActiveFilterCount(page, 4);
+
+  await expect(toggle).toHaveAccessibleName("Filters 3");
+
+  await expect(toggle).toHaveAccessibleDescription(
+    "3 active dropdown filters"
+  );
+
+  const results = await new AxeBuilder({ page })
+    .include("main")
+    .withTags([
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+    ])
+    .analyze();
+
+  expect(results.violations).toEqual([]);
+});
+  });
+});
+
+// Dynamic results and empty-state recovery helpers
+
+const EMPTY_RESULT_QUERY = "zzz_no_matching_service_123";
+
+function getResultStatus(page: Page) {
+  return getResults(page).getByRole("status");
+}
+
+function getEmptyStateReset(page: Page) {
+  return getResults(page).getByRole("button", {
+    name: "Reset all filters",
+    exact: true,
+  });
+}
+
+function getEmptyStateHeading(page: Page) {
+  return getResults(page).getByRole("heading", {
+    name: "No services found",
+    exact: true,
+  });
+}
+
+test.describe("Dynamic results and empty-state recovery", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/services/");
+  });
+
+  test.describe("Desktop results", () => {
+    test.use({
+      viewport: {
+        width: 1280,
+        height: 800,
+      },
+    });
+
+    test("displays the initial result summary and accessible live region", async ({
+      page,
+    }) => {
+      const status = getResultStatus(page);
+
+      await expect(status).toHaveCount(1);
+      await expect(status).toBeVisible();
+      await expect(status).toHaveText(`${serviceData.length} services`);
+      await expect(status).toHaveAttribute("aria-live", "polite");
+      await expect(status).toHaveAttribute("aria-atomic", "true");
+
+      await expect(getEmptyStateHeading(page)).toBeHidden();
+      await expect(getEmptyStateReset(page)).toBeHidden();
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("updates the live result summary without moving search focus", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      const status = getResultStatus(page);
+
+      await search.fill("motorway");
+
+      const expectedServices = serviceData.filter((service) =>
+        matchesSearch(service, "motorway")
+      );
+
+      expect(expectedServices.length).toBeGreaterThan(0);
+      expect(expectedServices.length).toBeLessThan(serviceData.length);
+
+      await expectServiceResults(page, expectedServices);
+      await expect(status).toHaveText(
+        `Showing ${expectedServices.length} of ${serviceData.length} services`
+      );
+      await expect(search).toBeFocused();
+
+      // Produce an empty result.
+      await search.fill(EMPTY_RESULT_QUERY);
+
+      await expectServiceResults(page, []);
+      await expect(status).toHaveText(
+        `Showing 0 of ${serviceData.length} services`
+      );
+      await expect(search).toBeFocused();
+
+      // Restore the original results.
+      await search.fill("");
+
+      await expectServiceResults(page, serviceData);
+      await expect(status).toHaveText(`${serviceData.length} services`);
+      await expect(search).toBeFocused();
+      await expect(status).toHaveCount(1);
+    });
+
+    test("displays a helpful empty state and reset action", async ({ page }) => {
+      await getSearchInput(page).fill(EMPTY_RESULT_QUERY);
+
+      await expectServiceResults(page, []);
+      await expect(getEmptyStateHeading(page)).toBeVisible();
+
+      await expect(
+        getResults(page).getByText(
+          /Try changing your search term or adjusting your filters/i
+        )
+      ).toBeVisible();
+
+      await expect(getEmptyStateReset(page)).toBeVisible();
+      await expect(getEmptyStateReset(page)).toBeEnabled();
+    });
+
+    test("restores all services and clears every filter using the empty-state reset", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page, EMPTY_RESULT_QUERY);
+      await expectActiveFilterCount(page, 4);
+      await expectServiceResults(page, []);
+
+      await getEmptyStateReset(page).click();
+
+      const filters = getFilterPanel(page);
+
+      await expect(getSearchInput(page)).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Category" })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Vehicle type" })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Availability" })
+      ).toHaveValue("");
+
+      await expectActiveFilterCount(page, 0);
+      await expectServiceResults(page, serviceData);
+      await expect(getEmptyStateHeading(page)).toBeHidden();
+      await expect(getEmptyStateReset(page)).toBeHidden();
+      await expect(getSearchInput(page)).toBeFocused();
+    });
+
+    test("supports activating the empty-state reset using Enter", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      await search.fill(EMPTY_RESULT_QUERY);
+
+      const reset = getEmptyStateReset(page);
+      await expect(reset).toBeVisible();
+      await reset.focus();
+      await expect(reset).toBeFocused();
+
+      await page.keyboard.press("Enter");
+
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(reset).toBeHidden();
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("supports activating the empty-state reset using Space", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      await search.fill(EMPTY_RESULT_QUERY);
+
+      const reset = getEmptyStateReset(page);
+      await expect(reset).toBeVisible();
+      await reset.focus();
+      await expect(reset).toBeFocused();
+
+      await page.keyboard.press("Space");
+
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(reset).toBeHidden();
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("has no detectable desktop empty-state accessibility violations", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page, EMPTY_RESULT_QUERY);
+
+      await expect(getEmptyStateHeading(page)).toBeVisible();
+      await expect(getEmptyStateReset(page)).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+
+  test.describe("Mobile results", () => {
+    test.use({
+      viewport: {
+        width: 375,
+        height: 812,
+      },
+    });
+
+    test("recovers from an empty state while the mobile filters are collapsed", async ({
       page,
     }) => {
       const filters = getFilterPanel(page);
 
       const toggle = filters.getByRole("button", {
-        name: "Filters",
-        exact: true,
+        name: /^Filters(?: \d+)?$/,
       });
 
       await toggle.click();
+      await applyAllChipFilters(page, EMPTY_RESULT_QUERY);
 
-      await applyAllChipFilters(page);
-
-      await toggle.click();
-
-      await expectActiveFilterCount(page, 4);
+      await expect(toggle).toHaveAccessibleName("Filters 3");
 
       await expect(toggle).toHaveAccessibleDescription(
         "3 active dropdown filters"
       );
+
+      // Collapse the filter panel.
+      await toggle.click();
+
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expectActiveFilterCount(page, 4);
+      await expectServiceResults(page, []);
+
+      // Recover without reopening the sidebar.
+      await getEmptyStateReset(page).click();
+
+      await expect(getSearchInput(page)).toHaveValue("");
+      await expect(getSearchInput(page)).toBeFocused();
+      await expectActiveFilterCount(page, 0);
+
+      await expect(toggle).toHaveAccessibleName("Filters");
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "0 active dropdown filters"
+      );
+
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expectServiceResults(page, serviceData);
+
+      // Reopen and confirm the dropdowns were reset.
+      await toggle.click();
+
+      await expect(
+        filters.getByRole("combobox", { name: "Category" })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Vehicle type" })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Availability" })
+      ).toHaveValue("");
+    });
+
+    test("displays the empty state without horizontal overflow", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      await search.fill("x".repeat(180));
+
+      await expect(getEmptyStateHeading(page)).toBeVisible();
+
+      const reset = getEmptyStateReset(page);
+
+      await expect(reset).toBeVisible();
+
+      const buttonBounds = await reset.boundingBox();
+
+      expect(buttonBounds).not.toBeNull();
+
+      if (buttonBounds) {
+        expect(buttonBounds.x).toBeGreaterThanOrEqual(0);
+        expect(buttonBounds.x + buttonBounds.width).toBeLessThanOrEqual(375);
+      }
+
+      await expect.poll(async () => {
+        return page.evaluate(() => {
+          const root = document.documentElement;
+
+          return root.scrollWidth <= root.clientWidth;
+        });
+      }).toBe(true);
+    });
+
+    test("has no detectable mobile empty-state accessibility violations", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: /^Filters(?: \d+)?$/,
+      });
+
+      await toggle.click();
+      await applyAllChipFilters(page, EMPTY_RESULT_QUERY);
+      await toggle.click();
+
+      await expect(getEmptyStateHeading(page)).toBeVisible();
+      await expect(getEmptyStateReset(page)).toBeVisible();
+      await expect(toggle).toHaveAccessibleName("Filters 3");
 
       const results = await new AxeBuilder({ page })
         .include("main")
@@ -1296,6 +1620,3 @@ test.describe("Active filter chips", () => {
     });
   });
 });
-
-
-
