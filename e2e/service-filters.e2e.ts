@@ -377,3 +377,385 @@ test.describe("Service Filters", () => {
     });
   });
 });
+
+function getSearchInput(page: Page) {
+  return page.getByRole("searchbox", {
+    name: "Search services",
+  });
+}
+
+function matchesSearch(
+  service: ServiceRecord,
+  query: string
+): boolean {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const searchableFields = [
+    service.name,
+    service.summary,
+    service.category,
+    ...service.vehicles,
+    ...service.includes,
+  ];
+
+  return searchableFields.some((field) =>
+    field.toLowerCase().trim().includes(normalizedQuery)
+  );
+}
+
+
+test.describe("Service search", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/services/");
+  });
+
+  test.describe("Desktop search", () => {
+    test.use({
+      viewport: {
+        width: 1280,
+        height: 800,
+      },
+    });
+
+    test("updates service results during live search", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      await expect(search).toBeVisible();
+
+      await search.fill("motor");
+
+      await expectServiceResults(
+        page,
+        serviceData.filter((service) =>
+          matchesSearch(service, "motor")
+        )
+      );
+
+      await search.fill("motorway");
+
+      await expectServiceResults(
+        page,
+        serviceData.filter((service) =>
+          matchesSearch(service, "motorway")
+        )
+      );
+    });
+
+    test("supports case-insensitive search and whitespace normalization", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      const expectedServices = serviceData.filter(
+        (service) => matchesSearch(service, "motorway")
+      );
+
+      await search.fill("motorway");
+
+      await expectServiceResults(page, expectedServices);
+
+      await search.fill("  MOTORWAY  ");
+
+      await expectServiceResults(page, expectedServices);
+
+      // Preserve the original text entered by the user.
+      await expect(search).toHaveValue("  MOTORWAY  ");
+    });
+
+    test("returns all services for a whitespace-only search", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      await search.fill("   ");
+
+      await expect(search).toHaveValue("   ");
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("combines search with category, vehicle and availability filters", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      const filters = getFilterPanel(page);
+
+      await search.fill("recovery");
+
+      await filters
+        .getByRole("combobox", { name: "Category" })
+        .selectOption("Breakdown");
+
+      await filters
+        .getByRole("combobox", { name: "Vehicle type" })
+        .selectOption("Car");
+
+      const availability = filters.getByRole("combobox", {
+        name: "Availability",
+      });
+
+      await availability.selectOption("24/7");
+
+      const expectedEmergencyServices = serviceData.filter(
+        (service) =>
+          matchesSearch(service, "recovery") &&
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          service.availability === "24/7"
+      );
+
+      await expectServiceResults(
+        page,
+        expectedEmergencyServices
+      );
+
+      // Check the normalized scheduled availability option.
+
+      await availability.selectOption("scheduled");
+
+      const expectedScheduledServices = serviceData.filter(
+        (service) =>
+          matchesSearch(service, "recovery") &&
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          service.availability !== "24/7"
+      );
+
+      await expectServiceResults(
+        page,
+        expectedScheduledServices
+      );
+    });
+
+    test("clears search using the keyboard while preserving filters and focus", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      const filters = getFilterPanel(page);
+
+      const category = filters.getByRole("combobox", {
+        name: "Category",
+      });
+
+      const vehicle = filters.getByRole("combobox", {
+        name: "Vehicle type",
+      });
+
+      const availability = filters.getByRole("combobox", {
+        name: "Availability",
+      });
+
+      await category.selectOption("Breakdown");
+      await vehicle.selectOption("Car");
+      await availability.selectOption("24/7");
+
+      await search.fill("motorway");
+
+      const clearButton = page.getByRole("button", {
+        name: "Clear search",
+        exact: true,
+      });
+
+      await expect(clearButton).toBeVisible();
+
+      await search.focus();
+
+      await page.keyboard.press("Tab");
+
+      await expect(clearButton).toBeFocused();
+
+      await page.keyboard.press("Enter");
+
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(clearButton).toBeHidden();
+
+      await expect(category).toHaveValue("Breakdown");
+      await expect(vehicle).toHaveValue("Car");
+      await expect(availability).toHaveValue("24/7");
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          service.availability === "24/7"
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("resets search and all selected filters", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      const filters = getFilterPanel(page);
+
+      const category = filters.getByRole("combobox", {
+        name: "Category",
+      });
+
+      const vehicle = filters.getByRole("combobox", {
+        name: "Vehicle type",
+      });
+
+      const availability = filters.getByRole("combobox", {
+        name: "Availability",
+      });
+
+      await search.fill("recovery");
+
+      await category.selectOption("Breakdown");
+      await vehicle.selectOption("Car");
+      await availability.selectOption("24/7");
+
+      await filters
+        .getByRole("button", { name: "Reset filters" })
+        .click();
+
+      await expect(search).toHaveValue("");
+      await expect(category).toHaveValue("");
+      await expect(vehicle).toHaveValue("");
+      await expect(availability).toHaveValue("");
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("displays an empty state when no services match", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      await search.fill("zzz_no_matching_service_123");
+
+      await expectServiceResults(page, []);
+
+      await expect(
+        getResults(page).getByRole("heading", {
+          name: "No services found",
+        })
+      ).toBeVisible();
+
+      await expect(
+        getResults(page).getByText(
+          /Try changing your search term or adjusting your filters/i
+        )
+      ).toBeVisible();
+
+      // Verify that users can recover from an empty state.
+
+      await page
+        .getByRole("button", { name: "Clear search" })
+        .click();
+
+      await expectServiceResults(page, serviceData);
+
+      await expect(
+        getResults(page).getByRole("heading", {
+          name: "No services found",
+        })
+      ).toBeHidden();
+    });
+
+    test("has no detectable desktop search accessibility violations", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+
+      await search.fill("motorway");
+
+      await expect(
+        page.getByRole("button", {
+          name: "Clear search",
+        })
+      ).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .withTags([
+          "wcag2a",
+          "wcag2aa",
+          "wcag21a",
+          "wcag21aa",
+        ])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+
+  test.describe("Mobile search", () => {
+    test.use({
+      viewport: {
+        width: 375,
+        height: 812,
+      },
+    });
+
+    test("supports search while the mobile filter panel is collapsed", async ({
+      page,
+    }) => {
+      const search = getSearchInput(page);
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      await expect(search).toBeVisible();
+
+      await search.fill("motorway");
+
+      const expectedServices = serviceData.filter(
+        (service) => matchesSearch(service, "motorway")
+      );
+
+      await expectServiceResults(page, expectedServices);
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      await page
+        .getByRole("button", { name: "Clear search" })
+        .click();
+
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("has no detectable mobile search accessibility violations", async ({
+      page,
+    }) => {
+      await getSearchInput(page).fill("motorway");
+
+      await expect(
+        page.getByRole("button", {
+          name: "Clear search",
+        })
+      ).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .withTags([
+          "wcag2a",
+          "wcag2aa",
+          "wcag21a",
+          "wcag21aa",
+        ])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+});

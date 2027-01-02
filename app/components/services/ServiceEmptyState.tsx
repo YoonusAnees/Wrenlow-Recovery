@@ -29,7 +29,8 @@ export function ServiceEmptyState() {
       </h3>
 
       <p className="max-w-sm text-sm leading-relaxed text-muted">
-        There are no services to display at the moment.
+         Try changing your search term or adjusting your filters
+         to find a suitable recovery service.
       </p>
     </div>
   );
