@@ -1,45 +1,16 @@
-import Link from "next/link";
-import { getAllServices } from "@/app/lib/data/services";
-import { filterServices } from "@/app/lib/data/service-filters";
-import type { ServiceFilters } from "@/app/lib/data/service-filters";
+import { ServicesHero } from "@/app/components/services/ServicesHero";
+import { ServicesExplorer } from "@/app/components/services/ServicesExplorer";
 
-export default function Page() {
+import { getAllServices } from "@/app/lib/data/services";
+
+export default function ServicesPage() {
   const services = getAllServices();
 
-  //   const resetFilters: ServiceFilters = {};
-  //   const results = filterServices(services, resetFilters);
-
-  //   console.log(results.length);
-
-  //   const filteredServices = filterServices(services, {
-  //     category: "Breakdown",
-  //   });
-
-  //   console.log(filteredServices.length);
-
-  //   console.log(
-  //     filterServices(services, {
-  //       query: "  tyres  ",
-  //     }).map((service) => service.name),
-  //   );
-
-  //   console.log(
-  //     filterServices(services, {
-  //       availability: "24/7",
-  //     }).length,
-  //   );
-
   return (
-    <div>
-      <h1>Our Services</h1>
-      <p>Total Services: {services.length}</p>
-      <ul>
-        {services.map((service) => (
-          <li key={service.slug}>
-            <Link href={`/services/${service.slug}`}>{service.name}</Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <ServicesHero />
+
+      <ServicesExplorer services={services} />
+    </>
   );
 }
