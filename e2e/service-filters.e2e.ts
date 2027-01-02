@@ -1,0 +1,379 @@
+import { test, expect, type Page } from "@playwright/test";
+
+import AxeBuilder from "@axe-core/playwright";
+
+import serviceData from "../app/lib/data/services.json";
+
+type ServiceRecord = (typeof serviceData)[number];
+
+// Reusable locator helpers
+
+function getFilterPanel(page: Page) {
+  return page.getByRole("complementary", {
+    name: "Service filters",
+  });
+}
+
+function getResults(page: Page) {
+  return page.getByRole("region", {
+    name: "Available recovery services",
+  });
+}
+
+// Reusable result assertion
+
+async function expectServiceResults(
+  page: Page,
+  expectedServices: readonly ServiceRecord[]
+) {
+  const results = getResults(page);
+
+  await expect(
+    results.getByRole("article")
+  ).toHaveCount(expectedServices.length);
+
+  const resultCount = `${expectedServices.length} ${
+    expectedServices.length === 1 ? "service" : "services"
+  }`;
+
+  await expect(
+    results.getByText(resultCount, { exact: true })
+  ).toBeVisible();
+
+  for (const service of expectedServices) {
+    await expect(
+      results.getByRole("link", {
+        name: `View service: ${service.name}`,
+        exact: true,
+      })
+    ).toBeVisible();
+  }
+}
+
+test.describe("Service Filters", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/services/");
+  });
+
+  test.describe("Desktop filtering", () => {
+    test.use({
+      viewport: {
+        width: 1280,
+        height: 800,
+      },
+    });
+
+    test("displays the desktop filter sidebar", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      await expect(filters).toBeVisible();
+
+      await expect(
+        filters.getByRole("combobox", { name: "Category" })
+      ).toBeVisible();
+
+      await expect(
+        filters.getByRole("combobox", { name: "Vehicle type" })
+      ).toBeVisible();
+
+      await expect(
+        filters.getByRole("combobox", { name: "Availability" })
+      ).toBeVisible();
+
+      await expect(
+        filters.getByRole("button", { name: "Reset filters" })
+      ).toBeVisible();
+
+      await expect(
+        filters.getByRole("button", {
+          name: "Filters",
+          exact: true,
+        })
+      ).toBeHidden();
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("filters services by category", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("combobox", { name: "Category" })
+        .selectOption("Breakdown");
+
+      const expectedServices = serviceData.filter(
+        (service) => service.category === "Breakdown"
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("filters services by vehicle type", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("combobox", { name: "Vehicle type" })
+        .selectOption("Car");
+
+      const expectedServices = serviceData.filter(
+        (service) => service.vehicles.includes("Car")
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("filters services by availability", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("combobox", { name: "Availability" })
+        .selectOption("24/7");
+
+      const expectedServices = serviceData.filter(
+        (service) => service.availability === "24/7"
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("combines multiple filters", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("combobox", { name: "Category" })
+        .selectOption("Breakdown");
+
+      await filters
+        .getByRole("combobox", { name: "Vehicle type" })
+        .selectOption("Car");
+
+      await filters
+        .getByRole("combobox", { name: "Availability" })
+        .selectOption("24/7");
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          service.availability === "24/7"
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("resets all filters and restores services", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      const category = filters.getByRole("combobox", {
+        name: "Category",
+      });
+
+      const vehicle = filters.getByRole("combobox", {
+        name: "Vehicle type",
+      });
+
+      const availability = filters.getByRole("combobox", {
+        name: "Availability",
+      });
+
+      await category.selectOption("Breakdown");
+      await vehicle.selectOption("Car");
+      await availability.selectOption("24/7");
+
+      await filters
+        .getByRole("button", { name: "Reset filters" })
+        .click();
+
+      await expect(category).toHaveValue("");
+      await expect(vehicle).toHaveValue("");
+      await expect(availability).toHaveValue("");
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("has no detectable desktop filter accessibility violations", async ({
+      page,
+    }) => {
+      await expect(
+        getFilterPanel(page).getByRole("combobox", {
+          name: "Category",
+        })
+      ).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('aside[aria-label="Service filters"]')
+        .withTags([
+          "wcag2a",
+          "wcag2aa",
+          "wcag21a",
+          "wcag21aa",
+        ])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+
+  test.describe("Mobile filtering", () => {
+    test.use({
+      viewport: {
+        width: 375,
+        height: 812,
+      },
+    });
+
+    test("expands and collapses filters while preserving selection", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+
+      const category = filters.getByRole("combobox", {
+        name: "Category",
+      });
+
+      await expect(toggle).toBeVisible();
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      await expect(category).toBeHidden();
+
+      // Open the filter panel
+
+      await toggle.click();
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+
+      await expect(category).toBeVisible();
+
+      // Apply a filter
+
+      await category.selectOption("Breakdown");
+
+      const expectedServices = serviceData.filter(
+        (service) => service.category === "Breakdown"
+      );
+
+      await expectServiceResults(page, expectedServices);
+
+      // Collapse the filter panel
+
+      await toggle.click();
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      await expect(category).toBeHidden();
+
+      // Filtered results should remain unchanged
+
+      await expectServiceResults(page, expectedServices);
+
+      // Reopen the panel
+
+      await toggle.click();
+
+      await expect(category).toHaveValue("Breakdown");
+    });
+
+    test("supports keyboard navigation", async ({ page }) => {
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+
+      await toggle.focus();
+
+      await expect(toggle).toBeFocused();
+
+      // Expand with Enter
+
+      await page.keyboard.press("Enter");
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+
+      // Navigate between dropdowns using Tab
+
+      await page.keyboard.press("Tab");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Category" })
+      ).toBeFocused();
+
+      await page.keyboard.press("Tab");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Vehicle type" })
+      ).toBeFocused();
+
+      await page.keyboard.press("Tab");
+
+      await expect(
+        filters.getByRole("combobox", { name: "Availability" })
+      ).toBeFocused();
+
+      await page.keyboard.press("Tab");
+
+      await expect(
+        filters.getByRole("button", { name: "Reset filters" })
+      ).toBeFocused();
+
+      // Collapse using the Space key
+
+      await toggle.focus();
+
+      await page.keyboard.press("Space");
+
+      await expect(toggle).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+    });
+
+    test("has no detectable mobile filter accessibility violations", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("button", {
+          name: "Filters",
+          exact: true,
+        })
+        .click();
+
+      await expect(
+        filters.getByRole("combobox", { name: "Category" })
+      ).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('aside[aria-label="Service filters"]')
+        .withTags([
+          "wcag2a",
+          "wcag2aa",
+          "wcag21a",
+          "wcag21aa",
+        ])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+});
