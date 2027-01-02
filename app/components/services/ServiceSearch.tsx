@@ -1,15 +1,22 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { Search, X } from "lucide-react";
 
 interface ServiceSearchProps {
   value: string;
   onChange: (value: string) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export function ServiceSearch({ value, onChange }: ServiceSearchProps) {
+export function ServiceSearch({
+  value,
+  onChange,
+  inputRef: providedInputRef,
+}: ServiceSearchProps) {
   const inputId = useId();
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localInputRef = useRef<HTMLInputElement>(null);
+
+  const inputRef = providedInputRef ?? localInputRef;
 
   function handleClear() {
     onChange("");

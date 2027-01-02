@@ -19,6 +19,8 @@ interface ServiceFilterControlsProps<TAvailability extends string> {
   vehicle: VehicleType | undefined;
   availability: TAvailability | undefined;
 
+  activeFilterCount: number;
+
   onCategoryChange: (value: ServiceCategory | undefined) => void;
 
   onVehicleChange: (value: VehicleType | undefined) => void;
@@ -35,6 +37,7 @@ export function ServiceFilterControls<TAvailability extends string>({
   category,
   vehicle,
   availability,
+  activeFilterCount,
   onCategoryChange,
   onVehicleChange,
   onAvailabilityChange,
@@ -51,6 +54,8 @@ export function ServiceFilterControls<TAvailability extends string>({
         type="button"
         aria-expanded={isOpen}
         aria-controls={panelId}
+        aria-label="Filters"
+        aria-describedby={`${panelId}-count`}
         onClick={() => setIsOpen((previous) => !previous)}
         className="
           flex
@@ -75,6 +80,28 @@ export function ServiceFilterControls<TAvailability extends string>({
         <span className="flex items-center gap-2">
           <SlidersHorizontal size={20} aria-hidden="true" />
           Filters
+          {activeFilterCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="
+        inline-flex
+        size-6
+        items-center
+        justify-center
+        rounded-full
+        bg-accent
+        text-xs
+        font-bold
+        text-on-accent
+      "
+            >
+              {activeFilterCount}
+            </span>
+          )}
+          <span id={`${panelId}-count`} className="sr-only">
+            {activeFilterCount} active dropdown{" "}
+            {activeFilterCount === 1 ? "filter" : "filters"}
+          </span>
         </span>
 
         <ChevronDown

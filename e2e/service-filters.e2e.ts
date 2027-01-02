@@ -759,3 +759,543 @@ test.describe("Service search", () => {
     });
   });
 });
+
+function getActiveFilterRegion(page: Page) {
+  return page.getByRole("region", {
+    name: "Active filters",
+    exact: true,
+  });
+}
+
+function getRemoveChip(page: Page, label: string) {
+  return getActiveFilterRegion(page).getByRole("button", {
+    name: `Remove ${label}`,
+    exact: true,
+  });
+}
+
+async function applyAllChipFilters(
+  page: Page,
+  query = "motorway",
+  availability: "24/7" | "scheduled" = "24/7"
+) {
+  const filters = getFilterPanel(page);
+
+  await filters
+    .getByRole("combobox", { name: "Category" })
+    .selectOption("Breakdown");
+
+  await filters
+    .getByRole("combobox", { name: "Vehicle type" })
+    .selectOption("Car");
+
+  await filters
+    .getByRole("combobox", { name: "Availability" })
+    .selectOption(availability);
+
+  await getSearchInput(page).fill(query);
+}
+
+async function expectActiveFilterCount(
+  page: Page,
+  count: number
+) {
+  const region = getActiveFilterRegion(page);
+
+  if (count === 0) {
+    await expect(region).toBeHidden();
+    return;
+  }
+
+  await expect(region).toBeVisible();
+
+  await expect(
+    region.getByRole("listitem")
+  ).toHaveCount(count);
+
+  await expect(
+    region.getByRole("heading")
+  ).toHaveText(
+    new RegExp(`Active filters\\s*${count}$`)
+  );
+
+
+  
+}
+
+
+test.describe("Active filter chips", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/services/");
+  });
+
+  test.describe("Desktop chips", () => {
+    test.use({
+      viewport: {
+        width: 1280,
+        height: 800,
+      },
+    });
+
+    test("does not display chips for inactive filters", async ({ page }) => {
+      await expectActiveFilterCount(page, 0);
+
+      await getSearchInput(page).fill("   ");
+
+      await expectActiveFilterCount(page, 0);
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("displays all active filter chips and the correct count", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page, "  MOTORWAY  ", "scheduled");
+
+      await expectActiveFilterCount(page, 4);
+
+      await expect(
+        getRemoveChip(page, "Category: Breakdown")
+      ).toBeVisible();
+
+      await expect(
+        getRemoveChip(page, "Vehicle type: Car")
+      ).toBeVisible();
+
+      await expect(
+        getRemoveChip(page, "Availability: Scheduled")
+      ).toBeVisible();
+
+      await expect(
+        getRemoveChip(page, "Search: MOTORWAY")
+      ).toBeVisible();
+
+      await expect(getSearchInput(page)).toHaveValue("  MOTORWAY  ");
+    });
+
+    test("removes the category filter while preserving other filters", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      const filters = getFilterPanel(page);
+
+      await getRemoveChip(page, "Category: Breakdown").click();
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Category",
+        })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Vehicle type",
+        })
+      ).toHaveValue("Car");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Availability",
+        })
+      ).toHaveValue("24/7");
+
+      await expect(getSearchInput(page)).toHaveValue("motorway");
+
+      await expectActiveFilterCount(page, 3);
+
+      await expect(
+        getRemoveChip(page, "Category: Breakdown")
+      ).toBeHidden();
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.vehicles.includes("Car") &&
+          service.availability === "24/7" &&
+          matchesSearch(service, "motorway")
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("removes the vehicle filter while preserving other filters", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      const filters = getFilterPanel(page);
+
+      await getRemoveChip(page, "Vehicle type: Car").click();
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Vehicle type",
+        })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Category",
+        })
+      ).toHaveValue("Breakdown");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Availability",
+        })
+      ).toHaveValue("24/7");
+
+      await expect(getSearchInput(page)).toHaveValue("motorway");
+
+      await expectActiveFilterCount(page, 3);
+
+      await expect(
+        getRemoveChip(page, "Vehicle type: Car")
+      ).toBeHidden();
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.category === "Breakdown" &&
+          service.availability === "24/7" &&
+          matchesSearch(service, "motorway")
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("removes the availability filter while preserving other filters", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      const filters = getFilterPanel(page);
+
+      await getRemoveChip(page, "Availability: 24/7").click();
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Availability",
+        })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Category",
+        })
+      ).toHaveValue("Breakdown");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Vehicle type",
+        })
+      ).toHaveValue("Car");
+
+      await expect(getSearchInput(page)).toHaveValue("motorway");
+
+      await expectActiveFilterCount(page, 3);
+
+      await expect(
+        getRemoveChip(page, "Availability: 24/7")
+      ).toBeHidden();
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          matchesSearch(service, "motorway")
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("removes the search chip while preserving dropdown filters", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      const filters = getFilterPanel(page);
+
+      await getRemoveChip(page, "Search: motorway").click();
+
+      await expect(getSearchInput(page)).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Category",
+        })
+      ).toHaveValue("Breakdown");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Vehicle type",
+        })
+      ).toHaveValue("Car");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Availability",
+        })
+      ).toHaveValue("24/7");
+
+      await expectActiveFilterCount(page, 3);
+
+      await expect(
+        getRemoveChip(page, "Search: motorway")
+      ).toBeHidden();
+
+      const expectedServices = serviceData.filter(
+        (service) =>
+          service.category === "Breakdown" &&
+          service.vehicles.includes("Car") &&
+          service.availability === "24/7"
+      );
+
+      await expectServiceResults(page, expectedServices);
+    });
+
+    test("clears all active filters and restores all services", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      const filters = getFilterPanel(page);
+
+      await getActiveFilterRegion(page)
+        .getByRole("button", {
+          name: "Clear all active filters",
+          exact: true,
+        })
+        .click();
+
+      await expect(getSearchInput(page)).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Category",
+        })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Vehicle type",
+        })
+      ).toHaveValue("");
+
+      await expect(
+        filters.getByRole("combobox", {
+          name: "Availability",
+        })
+      ).toHaveValue("");
+
+      await expectActiveFilterCount(page, 0);
+
+      await expect(getSearchInput(page)).toBeFocused();
+
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("preserves keyboard focus when removing filter chips", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      await filters
+        .getByRole("combobox", { name: "Category" })
+        .selectOption("Breakdown");
+
+      await filters
+        .getByRole("combobox", { name: "Vehicle type" })
+        .selectOption("Car");
+
+      await filters
+        .getByRole("combobox", { name: "Availability" })
+        .selectOption("24/7");
+
+      await expectActiveFilterCount(page, 3);
+
+      const vehicleChip = getRemoveChip(page, "Vehicle type: Car");
+      const availabilityChip = getRemoveChip(page, "Availability: 24/7");
+      const categoryChip = getRemoveChip(page, "Category: Breakdown");
+
+      // Remove the middle chip.
+      await vehicleChip.focus();
+      await page.keyboard.press("Enter");
+
+      await expect(vehicleChip).toBeHidden();
+      await expect(availabilityChip).toBeFocused();
+      await expectActiveFilterCount(page, 2);
+
+      // Remove the last chip. Focus moves backwards.
+      await page.keyboard.press("Enter");
+
+      await expect(availabilityChip).toBeHidden();
+      await expect(categoryChip).toBeFocused();
+      await expectActiveFilterCount(page, 1);
+
+      // Remove the only remaining chip.
+      await page.keyboard.press("Enter");
+
+      await expectActiveFilterCount(page, 0);
+      await expect(getSearchInput(page)).toBeFocused();
+      await expectServiceResults(page, serviceData);
+    });
+
+    test("has no detectable desktop active filter accessibility violations", async ({
+      page,
+    }) => {
+      await applyAllChipFilters(page);
+
+      await expectActiveFilterCount(page, 4);
+
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+
+  test.describe("Mobile chips", () => {
+    test.use({
+      viewport: {
+        width: 375,
+        height: 812,
+      },
+    });
+
+    test("updates the mobile filter count while preserving search independently", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "0 active dropdown filters"
+      );
+
+      await toggle.click();
+
+      await filters
+        .getByRole("combobox", { name: "Category" })
+        .selectOption("Breakdown");
+
+      await filters
+        .getByRole("combobox", { name: "Vehicle type" })
+        .selectOption("Car");
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "2 active dropdown filters"
+      );
+
+      await expect(toggle.getByText("2", { exact: true })).toBeVisible();
+
+      // Collapse the filter panel.
+      await toggle.click();
+
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+      // Search must not increase the dropdown count.
+      await getSearchInput(page).fill("motorway");
+
+      await expectActiveFilterCount(page, 3);
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "2 active dropdown filters"
+      );
+
+      // Remove a category chip outside the collapsed panel.
+      await getRemoveChip(page, "Category: Breakdown").click();
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "1 active dropdown filter"
+      );
+
+      await expect(toggle.getByText("1", { exact: true })).toBeVisible();
+
+      await expectActiveFilterCount(page, 2);
+
+      // Remove the remaining dropdown filter.
+      await getRemoveChip(page, "Vehicle type: Car").click();
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "0 active dropdown filters"
+      );
+
+      await expect(toggle.getByText("1", { exact: true })).toBeHidden();
+      await expect(toggle.getByText("0", { exact: true })).toBeHidden();
+
+      // The search condition must remain active.
+      await expectActiveFilterCount(page, 1);
+
+      await expect(getSearchInput(page)).toHaveValue("motorway");
+
+      await expectServiceResults(
+        page,
+        serviceData.filter((service) => matchesSearch(service, "motorway"))
+      );
+
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("handles long search chips without horizontal overflow", async ({
+      page,
+    }) => {
+      const longQuery = "x".repeat(180);
+
+      await getSearchInput(page).fill(longQuery);
+
+      await expectActiveFilterCount(page, 1);
+
+      await expect(
+        getRemoveChip(page, `Search: ${longQuery}`)
+      ).toBeVisible();
+
+      await expect
+        .poll(async () => {
+          return page.evaluate(() => {
+            const root = document.documentElement;
+            return root.scrollWidth <= root.clientWidth;
+          });
+        })
+        .toBe(true);
+    });
+
+    test("has no detectable mobile active filter accessibility violations", async ({
+      page,
+    }) => {
+      const filters = getFilterPanel(page);
+
+      const toggle = filters.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+
+      await toggle.click();
+
+      await applyAllChipFilters(page);
+
+      await toggle.click();
+
+      await expectActiveFilterCount(page, 4);
+
+      await expect(toggle).toHaveAccessibleDescription(
+        "3 active dropdown filters"
+      );
+
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+  });
+});
+
+
+

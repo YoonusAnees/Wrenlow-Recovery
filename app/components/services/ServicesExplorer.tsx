@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Container } from "@/app/components/ui/Container";
 
 import { ServiceFilterControls } from "./ServiceFilterControls";
 import { ServiceResults } from "./ServiceResults";
 import { ServiceSearch } from "./ServiceSearch";
+import { ActiveFilterChips } from "./ActiveFilterChips";
 
 import {
   filterServices,
@@ -15,12 +16,21 @@ import {
 
 import type { AvailabilityFilter, Service } from "@/app/lib/data/types/Service";
 
+import {
+  getActiveServiceFilters,
+  type ActiveFilterKey,
+} from "@/app/lib/data/active-service-filters";
+
+import { updateServiceFilter } from "@/app/lib/data/service-filter-state";
+
 interface ServicesExplorerProps {
   services: readonly Service[];
 }
 
 export function ServicesExplorer({ services }: ServicesExplorerProps) {
   const [filters, setFilters] = useState<ServiceFilters>({});
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const categories = Array.from(
     new Set(services.map((service) => service.category)),
@@ -41,19 +51,47 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
 
   const results = filterServices(services, filters);
 
+  const activeFilters = getActiveServiceFilters(filters);
+
+  const activeDropdownFilterCount = activeFilters.filter(
+  (filter) => filter.key !== "query"
+).length;
+
+  function handleRemoveFilter(key: ActiveFilterKey) {
+    updateFilter(key, undefined);
+  }
+
+  function handleResetFilters() {
+    setFilters({});
+  }
+
+  function focusSearchInput() {
+    searchInputRef.current?.focus();
+  }
+
+  function updateFilter<K extends keyof ServiceFilters>(
+    key: K,
+    value: ServiceFilters[K],
+  ) {
+    setFilters((previous) => updateServiceFilter(previous, key, value));
+  }
+
   return (
     <div className="bg-surface">
       <Container className="py-12 sm:py-16 lg:py-20">
         {/* Search input */}
 
         <ServiceSearch
+          inputRef={searchInputRef}
           value={filters.query ?? ""}
-          onChange={(query) => {
-            setFilters((previous) => ({
-              ...previous,
-              query,
-            }));
-          }}
+          onChange={(query) => updateFilter("query", query)}
+        />
+
+        <ActiveFilterChips
+          filters={activeFilters}
+          onRemove={handleRemoveFilter}
+          onClearAll={handleResetFilters}
+          onFocusFallback={focusSearchInput}
         />
 
         <div
@@ -64,7 +102,6 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
             gap-8
             lg:grid-cols-[16rem_minmax(0,1fr)]
             xl:grid-cols-[18rem_minmax(0,1fr)]
-            py-4 sm:py-5
             lg:py-10
           "
         >
@@ -75,25 +112,14 @@ export function ServicesExplorer({ services }: ServicesExplorerProps) {
             category={filters.category}
             vehicle={filters.vehicle}
             availability={filters.availability}
-            onCategoryChange={(category) => {
-              setFilters((previous) => ({
-                ...previous,
-                category,
-              }));
-            }}
-            onVehicleChange={(vehicle) => {
-              setFilters((previous) => ({
-                ...previous,
-                vehicle,
-              }));
-            }}
-            onAvailabilityChange={(availability) => {
-              setFilters((previous) => ({
-                ...previous,
-                availability,
-              }));
-            }}
-            onReset={() => setFilters({})}
+              activeFilterCount={activeDropdownFilterCount}
+
+            onCategoryChange={(category) => updateFilter("category", category)}
+            onVehicleChange={(vehicle) => updateFilter("vehicle", vehicle)}
+            onAvailabilityChange={(availability) =>
+              updateFilter("availability", availability)
+            }
+            onReset={handleResetFilters}
           />
 
           <ServiceResults services={results} />
